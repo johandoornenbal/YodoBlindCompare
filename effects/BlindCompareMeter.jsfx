@@ -1,0 +1,67 @@
+desc:YODO Blind Compare Meter
+options:gmem=YodoBlindCompare
+slider1:0<-24,0,0.01>Match gain (dB)
+slider2:0<0,16777215,1>-Measurement token
+in_pin:left
+in_pin:right
+out_pin:left
+out_pin:right
+
+@init
+ext_noinit=1;
+function coefficients() local(k,q,vh,vb,d) (
+  k=tan($pi*1681.974450955533/srate);
+  q=0.7071752369554196; vh=10^(3.999843853973347/20);
+  vb=vh^0.4996667741545416; d=1+k/q+k*k;
+  a0=(vh+vb*k/q+k*k)/d;
+  a1=2*(k*k-vh)/d; a2=(vh-vb*k/q+k*k)/d;
+  a3=2*(k*k-1)/d; a4=(1-k/q+k*k)/d;
+  k=tan($pi*38.13547087602444/srate);
+  q=0.5003270373238773; d=1+k/q+k*k;
+  b0=1/d; b1=-2/d; b2=1/d;
+  b3=2*(k*k-1)/d; b4=(1-k/q+k*k)/d;
+  hop=max(1,floor(srate*0.1+0.5));
+  rate=srate;
+);
+function kfilter(x) instance(s1,s2,h1,h2) local(y,z) (
+  y=a0*x+s1; s1=a1*x-a3*y+s2; s2=a2*x-a4*y;
+  z=b0*y+h1; h1=b1*y-b3*z+h2; h2=b2*y-b4*z;
+  z;
+);
+function reset_filter() instance(s1,s2,h1,h2) (s1=s2=h1=h2=0;);
+coefficients();
+gain=10^(slider1/20);
+
+@slider
+target=10^(slider1/20);
+
+@block
+rate!=srate ? coefficients();
+active=slider2>0 && slider2==gmem[0] && play_state==1;
+active && slider2!=token ? (
+  token=slider2; gmem[1]=0; gmem[2]=token;
+  l.reset_filter(); r.reset_filter();
+  cursor=frames=completed=sum=0;
+  e0=e1=e2=e3=0;
+);
+
+@sample
+active ? (
+  l_sample=l.kfilter(spl0); r_sample=r.kfilter(spl1);
+  sum+=l_sample*l_sample+r_sample*r_sample;
+  frames+=1;
+  frames>=hop ? (
+    cursor==0 ? e0=sum/frames :
+    cursor==1 ? e1=sum/frames :
+    cursor==2 ? e2=sum/frames : e3=sum/frames;
+    cursor=(cursor+1)%4; completed+=1; sum=frames=0;
+    completed>=4 ? (
+      seq=gmem[1];
+      gmem[16+(seq%2048)]=(e0+e1+e2+e3)*0.25;
+      gmem[1]=seq+1;
+    );
+  );
+);
+gain+=(target-gain)*min(1,1/(0.005*srate));
+spl0*=gain;
+spl1*=gain;
