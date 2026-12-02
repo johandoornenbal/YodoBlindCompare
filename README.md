@@ -39,8 +39,10 @@ additional REAPER extension is required.
 
 ## Save and compare
 
-1. Select one regular stereo track and open the action. If the action is
-   already open, click **Use Selected Track** to pin that track. Subsequent
+1. Open the action. If exactly one regular stereo track is selected, the
+   action pins it automatically. Use the **Choose Track...** dropdown to pick another
+   two-channel track or to choose a target when REAPER has several tracks
+   selected. The panel shows the pinned track below the header. Subsequent
    REAPER selections leave the comparison on the pinned track.
 2. Set up your first FX chain and click **Save A**. Change plugins, order or
    settings, then click **Save B**. Clicking **A** or **B** recalls its saved chain.

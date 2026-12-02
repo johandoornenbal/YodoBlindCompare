@@ -38,17 +38,22 @@ assert(not core.load(get, "A"))
 -- Exercise the action end to end using the same API shape as REAPER.
 values = {}
 local target = {fx = "my-plugin-v1", gain = 0, token = 0, meter = false, trim = 0.8}
-local deferred, cleanup
+local deferred, cleanup, menu_text, menu_choice
 local gmem, drawn, undo_labels, fx_hidden = {}, {}, {}, 0
 local project = {}
+local other = {}
+local incompatible = {}
+local selected_count, selected_track = 1, target
 reaper = {
     EnumProjects = function() return project end,
-    ValidatePtr2 = function(p, t) return p == project and t == target end,
-    CountSelectedTracks = function() return 1 end,
-    GetSelectedTrack = function() return target end,
-    GetMediaTrackInfo_Value = function(_, id) return id == "I_NCHAN" and 2 or 1 end,
-    GetTrackGUID = function() return "{GUID}" end,
-    GetTrackName = function() return true, "Test Track" end,
+    ValidatePtr2 = function(p, t) return p == project and (t == target or t == other or t == incompatible) end,
+    CountSelectedTracks = function() return selected_count end,
+    GetSelectedTrack = function() return selected_track end,
+    CountTracks = function() return 3 end,
+    GetTrack = function(_, i) return ({target, incompatible, other})[i + 1] end,
+    GetMediaTrackInfo_Value = function(t, id) return id == "I_NCHAN" and (t == incompatible and 4 or 2) or 1 end,
+    GetTrackGUID = function(t) return t == other and "{OTHER}" or "{GUID}" end,
+    GetTrackName = function(t) return true, t == other and "Other|Track" or "Test Track" end,
     GetProjExtState = function(_, _, key) return values[key] and 1 or 0, values[key] end,
     SetProjExtState = function(_, _, key, value) put(key, value) end,
     GetTrackStateChunk = function()
@@ -92,6 +97,7 @@ gfx = {
     w = 640, h = 387, mouse_cap = 0, mouse_x = 0, mouse_y = 0,
     init = function() end, quit = function() end, getchar = function() return 0 end,
     set = function() end, rect = function() end, setfont = function() end, update = function() end,
+    showmenu = function(s) menu_text = s; return menu_choice end,
     measurestr = function(s) return #s * 8, 15 end,
     drawstr = function(s) drawn[#drawn + 1] = s end,
 }
@@ -146,5 +152,24 @@ click(40, 211)
 assert(target.fx == "my-plugin-v2" and target.gain == 0 and target.trim == .6)
 click(40, 150)
 assert(target.fx == "my-plugin-v1" and math.abs(target.gain + 6.0206) < .001)
+cleanup()
+selected_count = 2
+dofile("src/YODO Blind Compare.lua")
+menu_choice = 2
+click(500, 48)
+assert(menu_text == "1  Test Track|3  Other Track")
+assert(table.concat(drawn, ","):find("Other|Track", 1, true))
+assert(not table.concat(drawn, ","):find("Measured", 1, true))
+menu_choice = 1
+click(500, 48)
+click(40, 211)
+assert(target.fx == "my-plugin-v2")
+cleanup()
+selected_count, selected_track = 1, incompatible
+dofile("src/YODO Blind Compare.lua")
+menu_choice = 1
+click(500, 48)
+click(40, 150)
+assert(target.fx == "my-plugin-v1")
 cleanup()
 print("Track FX isolation, slot storage, LUFS gating and live action workflow passed")
