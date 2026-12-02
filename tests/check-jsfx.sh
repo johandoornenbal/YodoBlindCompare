@@ -18,3 +18,4 @@ awk '
 "${CXX:-c++}" -std=c++17 -I"$source_dir/include" "$root/tests/meter_check.cpp" \
     "$build_dir/libysfx.a" -pthread -ldl -o "$work/meter-check"
 "$work/meter-check" "$work/meter-test.jsfx"
+"$work/meter-check" "$work/meter-test.jsfx" mono

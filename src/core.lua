@@ -10,8 +10,8 @@ function M.locate(chunk)
         local line = chunk:sub(start, nl - 1):match("^%s*(.-)%s*$")
         if line:match("^<[%w_]") then
             local tag = line:match("^<([%w_]+)")
-            if depth == 0 and tag ~= "TRACK" then return nil, "Invalid REAPER track state" end
-            if depth == 1 and tag == "FXCHAIN" then
+            if depth == 0 and tag ~= "TRACK" and tag ~= "MASTERTRACK" then return nil, "Invalid REAPER track state" end
+            if depth == 1 and (tag == "FXCHAIN" or tag == "MASTERFXCHAIN") then
                 if first then return nil, "Multiple normal FX chains in track state" end
                 first, chain_depth = start, depth + 1
             end

@@ -47,7 +47,7 @@ active && slider2!=token ? (
 
 @sample
 active ? (
-  l_sample=l.kfilter(spl0); r_sample=r.kfilter(spl1);
+  l_sample=l.kfilter(spl0); r_sample=num_ch>1 ? r.kfilter(spl1) : 0;
   sum+=l_sample*l_sample+r_sample*r_sample;
   frames+=1;
   frames>=hop ? (
@@ -64,4 +64,4 @@ active ? (
 );
 gain+=(target-gain)*min(1,1/(0.005*srate));
 spl0*=gain;
-spl1*=gain;
+num_ch>1 ? spl1*=gain;

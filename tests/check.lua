@@ -41,17 +41,18 @@ local target = {fx = "my-plugin-v1", gain = 0, token = 0, meter = false, trim = 
 local deferred, cleanup, menu_text, menu_choice
 local gmem, drawn, undo_labels, fx_hidden = {}, {}, {}, 0
 local project = {}
-local other = {}
+local other, master = {}, {}
 local incompatible = {}
 local selected_count, selected_track = 1, target
 reaper = {
     EnumProjects = function() return project end,
-    ValidatePtr2 = function(p, t) return p == project and (t == target or t == other or t == incompatible) end,
-    CountSelectedTracks = function() return selected_count end,
-    GetSelectedTrack = function() return selected_track end,
+    ValidatePtr2 = function(p, t) return p == project and (t == target or t == other or t == master or t == incompatible) end,
+    CountSelectedTracks2 = function(_, include_master) assert(include_master); return selected_count end,
+    GetSelectedTrack2 = function(_, _, include_master) assert(include_master); return selected_track end,
+    GetMasterTrack = function() return master end,
     CountTracks = function() return 3 end,
     GetTrack = function(_, i) return ({target, incompatible, other})[i + 1] end,
-    GetMediaTrackInfo_Value = function(t, id) return id == "I_NCHAN" and (t == incompatible and 4 or 2) or 1 end,
+    GetMediaTrackInfo_Value = function(t, id) return id == "I_NCHAN" and (t == incompatible and 4 or (t == other and 1 or 2)) or 1 end,
     GetTrackGUID = function(t) return t == other and "{OTHER}" or "{GUID}" end,
     GetTrackName = function(t) return true, t == other and "Other|Track" or "Test Track" end,
     GetProjExtState = function(_, _, key) return values[key] and 1 or 0, values[key] end,
@@ -155,21 +156,34 @@ assert(target.fx == "my-plugin-v1" and math.abs(target.gain + 6.0206) < .001)
 cleanup()
 selected_count = 2
 dofile("src/YODO Blind Compare.lua")
-menu_choice = 2
+menu_choice = 3
 click(500, 48)
-assert(menu_text == "1  Test Track|3  Other Track")
+assert(menu_text == "Master|1  Test Track|3  Other Track")
 assert(table.concat(drawn, ","):find("Other|Track", 1, true))
 assert(not table.concat(drawn, ","):find("Measured", 1, true))
-menu_choice = 1
+menu_choice = 2
 click(500, 48)
 click(40, 211)
 assert(target.fx == "my-plugin-v2")
 cleanup()
 selected_count, selected_track = 1, incompatible
 dofile("src/YODO Blind Compare.lua")
-menu_choice = 1
+menu_choice = 2
 click(500, 48)
 click(40, 150)
 assert(target.fx == "my-plugin-v1")
+cleanup()
+selected_track = master
+dofile("src/YODO Blind Compare.lua")
+target.fx = "my-plugin-v2"
+click(110, 150)
+assert(core.load(get, "MASTER:A"):find("my-plugin-v2", 1, true))
+click(40, 150)
+assert(target.fx == "my-plugin-v2")
+menu_choice = 2
+click(500, 48)
+click(40, 150)
+assert(target.fx == "my-plugin-v1")
+assert(core.extract("<MASTERTRACK\n<MASTERFXCHAIN\n>\n>\n") == "<MASTERFXCHAIN\n>\n")
 cleanup()
 print("Track FX isolation, slot storage, LUFS gating and live action workflow passed")

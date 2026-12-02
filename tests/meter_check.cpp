@@ -4,7 +4,8 @@
 #include <iostream>
 
 int main(int argc, char** argv) {
-    if (argc != 2) return 2;
+    if (argc != 2 && argc != 3) return 2;
+    const bool mono = argc == 3;
     auto* config = ysfx_config_new();
     auto* effect = ysfx_new(config);
     ysfx_config_free(config);
@@ -27,15 +28,15 @@ int main(int argc, char** argv) {
     for (unsigned offset = 0; offset < rate * 4; offset += frames) {
         for (unsigned i = 0; i < frames; ++i)
             sine[i] = static_cast<float>(.1 * std::sin((offset + i) * 2 * std::acos(-1.) * 1000 / rate));
-        ysfx_process_float(effect, in, out, 2, 4, frames);
+        ysfx_process_float(effect, in, out, mono ? 1 : 2, 4, frames);
     }
     const auto reported = -.691 + 10 * std::log10(energy.back());
-    if (sequence.back() != 37 || std::abs(reported + 20) > .1) {
+    if (sequence.back() != 37 || std::abs(reported + (mono ? 23.01 : 20.)) > .1) {
         std::cerr << "Unexpected pre-gain loudness or window count: " << reported << ", " << sequence.back() << '\n';
         return 4;
     }
     for (unsigned i = 0; i < frames; ++i)
-        if (std::abs(left[i] - sine[i] * std::pow(10., -6. / 20)) > 1e-6 || left[i] != right[i]) return 5;
+        if (std::abs(left[i] - sine[i] * std::pow(10., -6. / 20)) > 1e-6 || (mono ? right[i] != 0 : left[i] != right[i])) return 5;
     ysfx_free(effect);
-    std::cout << "JSFX stereo pre-gain meter: " << reported << " LUFS, -6 dB output gain verified\n";
+    std::cout << (mono ? "JSFX mono pre-gain meter: " : "JSFX stereo pre-gain meter: ") << reported << " LUFS, -6 dB output gain verified\n";
 }

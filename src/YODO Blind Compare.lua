@@ -6,7 +6,7 @@ local directory = debug.getinfo(1, "S").source:sub(2):match("^(.*[/\\])")
 local core = dofile(directory .. "core.lua")
 local namespace = "YodoBlindCompare"
 local project, track, prefix, selected, mapping, choice, learning
-local match_on, status = true, "Choose a stereo track from the Track menu."
+local match_on, status = true, "Choose Master or a track from the Track menu."
 local helper = "YODO Blind Compare Meter"
 
 r.gmem_attach(namespace)
@@ -91,17 +91,22 @@ local function hide_fx()
     for i = 0, r.TrackFX_GetCount(track) - 1 do hide(i) end
 end
 
+local function supported_channels(target)
+    local channels = r.GetMediaTrackInfo_Value(target, "I_NCHAN")
+    return channels == 1 or channels == 2
+end
+
 local function pin(candidate, target)
     if not target or not r.ValidatePtr2(candidate, target, "MediaTrack*") then
         status = "Track unavailable. Open the Track menu to pick another."
         return
     end
-    if r.GetMediaTrackInfo_Value(target, "I_NCHAN") ~= 2 then
-        status = "This track has more than two channels. Choose a stereo track from the Track menu."
+    if not supported_channels(target) then
+        status = "This track has more than two channels. Choose Master or a track from the Track menu."
         return
     end
     project, track = candidate, target
-    prefix = r.GetTrackGUID(track) .. ":"
+    prefix = track == r.GetMasterTrack(project) and "MASTER:" or (r.GetTrackGUID(track) .. ":")
     local last = read("selected")
     selected = (last == "A" or last == "B") and read(last) and last or nil
     mapping, choice = nil, nil
@@ -112,9 +117,14 @@ end
 local function choose_track()
     local candidate = r.EnumProjects(-1, "")
     local tracks, items = {}, {}
+    local master = r.GetMasterTrack(candidate)
+    if master and supported_channels(master) then
+        tracks[1] = master
+        items[1] = (candidate == project and track == master and "!" or "") .. "Master"
+    end
     for i = 0, r.CountTracks(candidate) - 1 do
         local entry = r.GetTrack(candidate, i)
-        if r.GetMediaTrackInfo_Value(entry, "I_NCHAN") == 2 then
+        if entry and supported_channels(entry) then
             local _, name = r.GetTrackName(entry, "")
             -- These characters are interpreted as commands by gfx.showmenu.
             name = (name or ""):gsub("[|!#<>%c]", " ")
@@ -124,7 +134,7 @@ local function choose_track()
         end
     end
     if #tracks == 0 then
-        status = "No regular two-channel tracks in this project."
+        status = "No mono or stereo tracks in this project."
         return
     end
     gfx.x, gfx.y = 449, 64
@@ -304,7 +314,7 @@ local function draw()
     button("Choose Track...", 449, 31, 166, 33, false, not learning, choose_track)
     local valid = current_target()
     local name = "No track selected"
-    if valid then name = select(2, r.GetTrackName(track, "")) end
+    if valid then name = track == r.GetMasterTrack(project) and "Master" or select(2, r.GetTrackName(track, "")) end
     label(name:sub(1, 55), 25, 106, 19, gold)
     local a, b = valid and tonumber(read("lufsA")), valid and tonumber(read("lufsB"))
     local ready_a = valid and read("A") ~= nil
@@ -347,8 +357,8 @@ end
 
 gfx.init("YODO Blind Compare", 640, 387)
 local initial_project = r.EnumProjects(-1, "")
-if r.CountSelectedTracks(initial_project) == 1 then
-    pin(initial_project, r.GetSelectedTrack(initial_project, 0))
+if r.CountSelectedTracks2(initial_project, true) == 1 then
+    pin(initial_project, r.GetSelectedTrack2(initial_project, 0, true))
 end
 r.atexit(function() cancel_learn(); gfx.quit() end)
 local function loop()

@@ -5,13 +5,13 @@ plugin orders, or settings to **A** and **B**, learn their loudness separately,
 and audition them as **1** and **2** without seeing the assignment.
 
 The interface is a native REAPER Lua action with a small JSFX at the end of the
-track. The action captures and recalls the chain. The JSFX measures stereo
+track. The action captures and recalls the chain. The JSFX measures
 loudness before its gain stage and applies the learned attenuation. Both use
 REAPER's built-in tools.
 
 ## Install on your Mac
 
-Requires REAPER 7 and a regular two-channel track. Open REAPER at least once
+Requires REAPER 7. Supports mono and stereo track FX, including the Master track. Open REAPER at least once
 so it creates its resource folder, then close it and run:
 
 ```bash
@@ -39,9 +39,9 @@ additional REAPER extension is required.
 
 ## Save and compare
 
-1. Open the action. If exactly one regular stereo track is selected, the
+1. Open the action. If exactly one supported track is selected, the
    action pins it automatically. Use the **Choose Track...** dropdown to pick another
-   two-channel track or to choose a target when REAPER has several tracks
+   mono or stereo track, including **Master**, or to choose a target when REAPER has several tracks
    selected. The panel shows the pinned track below the header. Subsequent
    REAPER selections leave the comparison on the pinned track.
 2. Set up your first FX chain and click **Save A**. Change plugins, order or
@@ -58,7 +58,7 @@ additional REAPER extension is required.
 Each snapshot uses REAPER's saved **normal track FX chain** state, including
 plugin order, settings, per-FX wet/dry, and bypass states. The rest of the track
 chunk is kept from the live track, including its items, fader, sends and input
-FX. The action calls REAPER to hide the target's chain and floating FX windows
+FX. Master A/B slots are independent of regular tracks and affect the Master FX chain. Monitoring FX stay outside the comparison. The action calls REAPER to hide the target's chain and floating FX windows
 during blind switches. Other REAPER views can still expose what changed. Chains
 with different plugins may briefly reload or interrupt tails. Plugins must
 be installed and able to restore their saved state on the machine doing the
@@ -87,9 +87,9 @@ point each time.
    lower than its uncorrected chain. **LUFS Match OFF** gives both slots unity
    gain while keeping the measurements.
 
-The meter uses stereo BS.1770 K-weighting, 400 ms windows at 100 ms hops,
+The meter uses BS.1770 K-weighting, 400 ms windows at 100 ms hops,
 and absolute and relative loudness gates. Silence below the absolute gate
-doesn't advance the qualifying window count. Measurement is after the FX and
+doesn't advance the qualifying window count. The meter uses one channel on a true mono track and both channels on a stereo track, including when a mono source feeds a stereo track. Measurement is after the FX and
 before the match gain, track fader and pan. It is local to the selected track.
 Matching waits for both measurements and attenuates by at most 24 dB. The
 panel flags differences beyond that range. The result is a fixed gain for
@@ -110,7 +110,7 @@ save, learn, recall and blind workflow through a mocked REAPER API.
 
 For compiled JSFX validation with [ysfx](https://github.com/jpcima/ysfx), run
 `bash tests/check-jsfx.sh /path/to/ysfx/source /path/to/ysfx/build` on Linux.
-It checks the pre-gain meter on a stereo 1 kHz tone and verifies the applied
+It checks the pre-gain meter on mono and stereo 1 kHz tones and verifies the applied
 output gain. The installer can be tested using a temporary resource directory
 with a space in its name.
 
