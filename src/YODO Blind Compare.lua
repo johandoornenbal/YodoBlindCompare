@@ -65,6 +65,15 @@ local function ensure_meter()
         end
     end
     if r.TrackFX_GetOffline(track, index) then r.TrackFX_SetOffline(track, index, false) end
+    -- Route the meter only to the main pair. REAPER carries track channels
+    -- outside these output pin mappings through the meter at unity.
+    local right = r.GetMediaTrackInfo_Value(track, "I_NCHAN") == 1 and 0 or 2
+    for direction = 0, 1 do
+        if not r.TrackFX_SetPinMappings(track, index, direction, 0, 1, 0)
+            or not r.TrackFX_SetPinMappings(track, index, direction, 1, right, 0) then
+            return nil, "Could not route the YODO meter to the main track channels."
+        end
+    end
     r.TrackFX_SetEnabled(track, index, true)
     return index
 end
@@ -91,18 +100,9 @@ local function hide_fx()
     for i = 0, r.TrackFX_GetCount(track) - 1 do hide(i) end
 end
 
-local function supported_channels(target)
-    local channels = r.GetMediaTrackInfo_Value(target, "I_NCHAN")
-    return channels == 1 or channels == 2
-end
-
 local function pin(candidate, target)
     if not target or not r.ValidatePtr2(candidate, target, "MediaTrack*") then
         status = "Track unavailable. Open the Track menu to pick another."
-        return
-    end
-    if not supported_channels(target) then
-        status = "This track has more than two channels. Choose Master or a track from the Track menu."
         return
     end
     project, track = candidate, target
@@ -118,13 +118,13 @@ local function choose_track()
     local candidate = r.EnumProjects(-1, "")
     local tracks, items = {}, {}
     local master = r.GetMasterTrack(candidate)
-    if master and supported_channels(master) then
+    if master then
         tracks[1] = master
         items[1] = (candidate == project and track == master and "!" or "") .. "Master"
     end
     for i = 0, r.CountTracks(candidate) - 1 do
         local entry = r.GetTrack(candidate, i)
-        if entry and supported_channels(entry) then
+        if entry then
             local _, name = r.GetTrackName(entry, "")
             -- These characters are interpreted as commands by gfx.showmenu.
             name = (name or ""):gsub("[|!#<>%c]", " ")
@@ -134,7 +134,7 @@ local function choose_track()
         end
     end
     if #tracks == 0 then
-        status = "No mono or stereo tracks in this project."
+        status = "No tracks in this project."
         return
     end
     gfx.x, gfx.y = 449, 64

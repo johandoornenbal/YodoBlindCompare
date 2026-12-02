@@ -11,7 +11,7 @@ REAPER's built-in tools.
 
 ## Install on your Mac
 
-Requires REAPER 7. Supports mono and stereo track FX, including the Master track. Open REAPER at least once
+Requires REAPER 7. Supports mono, stereo, and multichannel track FX, including the Master track. Open REAPER at least once
 so it creates its resource folder, then close it and run:
 
 ```bash
@@ -41,7 +41,7 @@ additional REAPER extension is required.
 
 1. Open the action. If exactly one supported track is selected, the
    action pins it automatically. Use the **Choose Track...** dropdown to pick another
-   mono or stereo track, including **Master**, or to choose a target when REAPER has several tracks
+   track, including **Master**, or to choose a target when REAPER has several tracks
    selected. The panel shows the pinned track below the header. Subsequent
    REAPER selections leave the comparison on the pinned track.
 2. Set up your first FX chain and click **Save A**. Change plugins, order or
@@ -89,7 +89,11 @@ point each time.
 
 The meter uses BS.1770 K-weighting, 400 ms windows at 100 ms hops,
 and absolute and relative loudness gates. Silence below the absolute gate
-doesn't advance the qualifying window count. The meter uses one channel on a true mono track and both channels on a stereo track, including when a mono source feeds a stereo track. Measurement is after the FX and
+doesn't advance the qualifying window count. The meter uses channel 1 on a
+true mono track and channels 1–2 on stereo and multichannel tracks. It applies
+the match gain to those same channels. The track's channel count and other FX
+pin mappings are preserved. Channels 3 and above remain available for
+sidechains and auxiliary signals. Measurement is after the FX and
 before the match gain, track fader and pan. It is local to the selected track.
 Matching waits for both measurements and attenuates by at most 24 dB. The
 panel flags differences beyond that range. The result is a fixed gain for

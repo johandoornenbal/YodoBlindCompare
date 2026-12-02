@@ -42,19 +42,20 @@ local deferred, cleanup, menu_text, menu_choice
 local gmem, drawn, undo_labels, fx_hidden = {}, {}, {}, 0
 local project = {}
 local other, master = {}, {}
-local incompatible = {}
+local four_channel = {}
+local meter_pins = {}
 local selected_count, selected_track = 1, target
 reaper = {
     EnumProjects = function() return project end,
-    ValidatePtr2 = function(p, t) return p == project and (t == target or t == other or t == master or t == incompatible) end,
+    ValidatePtr2 = function(p, t) return p == project and (t == target or t == other or t == master or t == four_channel) end,
     CountSelectedTracks2 = function(_, include_master) assert(include_master); return selected_count end,
     GetSelectedTrack2 = function(_, _, include_master) assert(include_master); return selected_track end,
     GetMasterTrack = function() return master end,
     CountTracks = function() return 3 end,
-    GetTrack = function(_, i) return ({target, incompatible, other})[i + 1] end,
-    GetMediaTrackInfo_Value = function(t, id) return id == "I_NCHAN" and (t == incompatible and 4 or (t == other and 1 or 2)) or 1 end,
-    GetTrackGUID = function(t) return t == other and "{OTHER}" or "{GUID}" end,
-    GetTrackName = function(t) return true, t == other and "Other|Track" or "Test Track" end,
+    GetTrack = function(_, i) return ({target, four_channel, other})[i + 1] end,
+    GetMediaTrackInfo_Value = function(t, id) return id == "I_NCHAN" and (t == four_channel and 4 or (t == other and 1 or 2)) or 1 end,
+    GetTrackGUID = function(t) return t == other and "{OTHER}" or (t == four_channel and "{FOUR}" or "{GUID}") end,
+    GetTrackName = function(t) return true, t == other and "Other|Track" or (t == four_channel and "Four-channel track" or "Test Track") end,
     GetProjExtState = function(_, _, key) return values[key] and 1 or 0, values[key] end,
     SetProjExtState = function(_, _, key, value) put(key, value) end,
     GetTrackStateChunk = function()
@@ -76,6 +77,12 @@ reaper = {
     TrackFX_AddByName = function() target.meter = true; return 1 end,
     TrackFX_GetOffline = function() return false end,
     TrackFX_SetEnabled = function() end,
+    TrackFX_SetPinMappings = function(t, index, direction, pin, low, high)
+        assert(index == 1 and high == 0)
+        meter_pins[t] = meter_pins[t] or {}
+        meter_pins[t][direction * 2 + pin + 1] = low
+        return true
+    end,
     TrackFX_GetParam = function(_, _, n) return n == 0 and target.gain or target.token end,
     TrackFX_SetParam = function(_, i, n, value)
         assert(i == 1)
@@ -156,9 +163,9 @@ assert(target.fx == "my-plugin-v1" and math.abs(target.gain + 6.0206) < .001)
 cleanup()
 selected_count = 2
 dofile("src/YODO Blind Compare.lua")
-menu_choice = 3
+menu_choice = 4
 click(500, 48)
-assert(menu_text == "Master|1  Test Track|3  Other Track")
+assert(menu_text == "Master|1  Test Track|2  Four-channel track|3  Other Track")
 assert(table.concat(drawn, ","):find("Other|Track", 1, true))
 assert(not table.concat(drawn, ","):find("Measured", 1, true))
 menu_choice = 2
@@ -166,12 +173,16 @@ click(500, 48)
 click(40, 211)
 assert(target.fx == "my-plugin-v2")
 cleanup()
-selected_count, selected_track = 1, incompatible
+selected_count, selected_track = 1, four_channel
 dofile("src/YODO Blind Compare.lua")
-menu_choice = 2
-click(500, 48)
+assert(table.concat(drawn, ","):find("Four-channel track", 1, true))
+click(110, 150)
+assert(core.load(get, "{FOUR}:A"):find("my-plugin-v2", 1, true))
+assert(table.concat(meter_pins[four_channel], ",") == "1,2,1,2")
+target.fx = "my-plugin-v1"
 click(40, 150)
-assert(target.fx == "my-plugin-v1")
+assert(target.fx == "my-plugin-v2")
+assert(table.concat(meter_pins[four_channel], ",") == "1,2,1,2")
 cleanup()
 selected_track = master
 dofile("src/YODO Blind Compare.lua")
