@@ -19,6 +19,7 @@ end
 local function read(key)
     local found, value = r.GetProjExtState(project, namespace, prefix .. key)
     if found > 0 then return value end
+    return nil
 end
 
 local function write(key, value)

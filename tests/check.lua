@@ -95,7 +95,15 @@ gfx = {
     measurestr = function(s) return #s * 8, 15 end,
     drawstr = function(s) drawn[#drawn + 1] = s end,
 }
+-- REAPER's Lua rejects a zero-argument tonumber call. LuaTeX's runtime
+-- accepts it, so enforce REAPER's behavior in this mock as well.
+local original_tonumber = tonumber
+tonumber = function(...)
+    assert(select("#", ...) > 0, "tonumber called without a value")
+    return original_tonumber(...)
+end
 dofile("src/YODO Blind Compare.lua")
+assert(table.concat(drawn, ","):find("Empty slot", 1, true))
 local function click(x, y)
     gfx.mouse_x, gfx.mouse_y, gfx.mouse_cap = x, y, 1
     deferred()
